@@ -10,6 +10,36 @@ import Rating from '../../components/student/Rating';
 import Footer from '../../components/student/Footer';
 import Loading from '../../components/student/Loading';
 
+// Function to extract YouTube video ID from various URL formats
+const getYouTubeVideoId = (url) => {
+  if (!url) return null;
+  
+  // Remove any whitespace
+  url = url.trim();
+  
+  // Handle different YouTube URL formats
+  let videoId = null;
+  
+  // Format: https://www.youtube.com/watch?v=VIDEO_ID
+  if (url.includes('youtube.com/watch?v=')) {
+    videoId = url.split('v=')[1]?.split('&')[0];
+  }
+  // Format: https://youtu.be/VIDEO_ID or https://youtu.be/VIDEO_ID?si=...
+  else if (url.includes('youtu.be/')) {
+    videoId = url.split('youtu.be/')[1]?.split('?')[0]?.split('&')[0];
+  }
+  // Format: https://www.youtube.com/embed/VIDEO_ID
+  else if (url.includes('youtube.com/embed/')) {
+    videoId = url.split('embed/')[1]?.split('?')[0]?.split('&')[0];
+  }
+  // If it's already just a video ID
+  else if (url.length === 11 && !url.includes('/') && !url.includes('?')) {
+    videoId = url;
+  }
+  
+  return videoId;
+};
+
 const Player = ({ }) => {
 
   const { enrolledCourses, backendUrl, getToken, calculateChapterTime, userData, fetchUserEnrolledCourses } = useContext(AppContext)
@@ -176,14 +206,20 @@ const Player = ({ }) => {
           playerData
             ? (
               <div>
-                <YouTube iframeClassName='w-full aspect-video' videoId={playerData.lectureUrl.split('/').pop()} />
+                {(() => {
+                  const videoId = getYouTubeVideoId(playerData.lectureUrl);
+                  if (!videoId) {
+                    return <div className="w-full aspect-video bg-gray-200 flex items-center justify-center text-gray-500">Invalid YouTube URL</div>;
+                  }
+                  return <YouTube iframeClassName='w-full aspect-video' videoId={videoId} opts={{ width: '100%', playerVars: { autoplay: 0 } }} />;
+                })()}
                 <div className='flex justify-between items-center mt-1'>
                   <p className='text-xl '>{playerData.chapter}.{playerData.lecture} {playerData.lectureTitle}</p>
                   <button onClick={() => markLectureAsCompleted(playerData.lectureId)} className='text-blue-600'>{progressData && progressData.lectureCompleted.includes(playerData.lectureId) ? 'Completed' : 'Mark Complete'}</button>
                 </div>
               </div>
             )
-            : <img src={courseData ? courseData.courseThumbnail : ''} alt="" />
+            : <img src={courseData ? courseData.courseThumbnail : ''} alt={courseData?.courseTitle || ''} className="w-full" />
         }
       </div>
     </div>

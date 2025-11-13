@@ -10,6 +10,36 @@ import YouTube from 'react-youtube';
 import { useAuth } from '@clerk/clerk-react';
 import Loading from '../../components/student/Loading';
 
+// Function to extract YouTube video ID from various URL formats
+const getYouTubeVideoId = (url) => {
+  if (!url) return null;
+  
+  // Remove any whitespace
+  url = url.trim();
+  
+  // Handle different YouTube URL formats
+  let videoId = null;
+  
+  // Format: https://www.youtube.com/watch?v=VIDEO_ID
+  if (url.includes('youtube.com/watch?v=')) {
+    videoId = url.split('v=')[1]?.split('&')[0];
+  }
+  // Format: https://youtu.be/VIDEO_ID or https://youtu.be/VIDEO_ID?si=...
+  else if (url.includes('youtu.be/')) {
+    videoId = url.split('youtu.be/')[1]?.split('?')[0]?.split('&')[0];
+  }
+  // Format: https://www.youtube.com/embed/VIDEO_ID
+  else if (url.includes('youtube.com/embed/')) {
+    videoId = url.split('embed/')[1]?.split('?')[0]?.split('&')[0];
+  }
+  // If it's already just a video ID
+  else if (url.length === 11 && !url.includes('/') && !url.includes('?')) {
+    videoId = url;
+  }
+  
+  return videoId;
+};
+
 const CourseDetails = () => {
 
   const { id } = useParams()
@@ -145,9 +175,14 @@ const CourseDetails = () => {
                           <div className="flex items-center justify-between w-full text-gray-800 text-xs md:text-default">
                             <p>{lecture.lectureTitle}</p>
                             <div className='flex gap-2'>
-                              {lecture.isPreviewFree && <p onClick={() => setPlayerData({
-                                videoId: lecture.lectureUrl.split('/').pop()
-                              })} className='text-blue-500 cursor-pointer'>Preview</p>}
+                              {lecture.isPreviewFree && <p onClick={() => {
+                                const videoId = getYouTubeVideoId(lecture.lectureUrl);
+                                if (videoId) {
+                                  setPlayerData({ videoId });
+                                } else {
+                                  toast.error('Invalid video URL');
+                                }
+                              }} className='text-blue-500 cursor-pointer'>Preview</p>}
                               <p>{humanizeDuration(lecture.lectureDuration * 60 * 1000, { units: ['h', 'm'] })}</p>
                             </div>
                           </div>
@@ -171,7 +206,7 @@ const CourseDetails = () => {
           {
             playerData
               ? <YouTube videoId={playerData.videoId} opts={{ playerVars: { autoplay: 1 } }} iframeClassName='w-full aspect-video' />
-              : <img src={courseData.courseThumbnail} alt="" />
+              : <img src={courseData.courseThumbnail} alt={courseData.courseTitle} className="w-full" onError={(e) => { e.target.src = 'https://via.placeholder.com/800x450?text=Course+Image'; }} />
           }
           <div className="p-5">
             <div className="flex items-center gap-2">
